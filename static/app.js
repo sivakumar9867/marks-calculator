@@ -5,44 +5,76 @@
   const totalNode = document.getElementById('live-total');
   const averageNode = document.getElementById('live-average');
   const meter = document.getElementById('live-meter-fill');
+  const meterTrack = document.querySelector('.live-meter');
   const rows = [...document.querySelectorAll('.subject-row')];
+  const name = document.getElementById('name');
+  const maxMark = Number(form.dataset.maxMark);
+  const passMark = Number(form.dataset.passMark);
+  const subjectCount = Number(form.dataset.subjectCount);
+
+  function readMark(field) {
+    const raw = field.value.trim();
+    if (!/^[0-9]+$/.test(raw)) return null;
+    const value = Number(raw);
+    return value <= maxMark ? value : null;
+  }
 
   function update() {
-    const values = fields.map(field => field.value.trim() === '' ? null : Number(field.value));
+    const values = fields.map(readMark);
     values.forEach((value, index) => {
       const row = rows[index];
       const track = row.querySelector('.row-track span');
-      const valid = value !== null && Number.isInteger(value) && value >= 0 && value <= 100;
-      track.style.width = valid ? `${value}%` : '0%';
-      track.style.background = valid && value < 35 ? 'var(--red)' : 'var(--acid)';
-      row.classList.toggle('invalid-mark', value !== null && !valid);
+      const valid = value !== null;
+      track.style.width = valid ? `${value / maxMark * 100}%` : '0%';
+      track.style.background = valid && value < passMark ? 'var(--red)' : 'var(--acid)';
+      row.classList.toggle('invalid-mark', fieldInvalid(fields[index]));
+      fields[index].setAttribute('aria-invalid', String(fieldInvalid(fields[index])));
     });
-    const complete = values.every(value => value !== null && Number.isInteger(value) && value >= 0 && value <= 100);
+    const complete = values.every(value => value !== null);
     if (!complete) {
-      totalNode.innerHTML = '— <small>/ 300</small>';
-      averageNode.innerHTML = '—<small>%</small>';
+      totalNode.textContent = '—';
+      averageNode.textContent = '—';
       meter.style.width = '0%';
+      meterTrack.setAttribute('aria-valuenow', '0');
       return;
     }
     const total = values.reduce((sum, value) => sum + value, 0);
-    const average = total / 3;
-    totalNode.innerHTML = `${total} <small>/ 300</small>`;
-    averageNode.innerHTML = `${average.toFixed(1)}<small>%</small>`;
-    meter.style.width = `${average}%`;
+    const average = total / subjectCount;
+    totalNode.textContent = String(total);
+    averageNode.textContent = average.toFixed(1);
+    meter.style.width = `${average / maxMark * 100}%`;
+    meterTrack.setAttribute('aria-valuenow', average.toFixed(1));
+  }
+
+  function fieldInvalid(field) {
+    const raw = field.value.trim();
+    return raw !== '' && readMark(field) === null;
   }
 
   fields.forEach(field => field.addEventListener('input', update));
   form.addEventListener('submit', event => {
-    const name = document.getElementById('name');
-    const firstInvalid = fields.find(field => field.value.trim() === '' || !Number.isInteger(Number(field.value)) || Number(field.value) < 0 || Number(field.value) > 100);
-    if (!name.value.trim() || firstInvalid) {
+    const nameError = !name.value.trim()
+      ? "Please enter the student's name."
+      : name.value.length > name.maxLength
+        ? `Student name must be ${name.maxLength} characters or fewer.`
+        : '';
+    name.setCustomValidity(nameError);
+    fields.forEach(field => {
+      const valid = field.value.trim() !== '' && readMark(field) !== null;
+      field.setCustomValidity(valid || field.value.trim() === ''
+        ? ''
+        : `Enter a whole number from 0 to ${maxMark}.`);
+    });
+    const firstInvalid = fields.find(field => field.value.trim() === '' || readMark(field) === null);
+    if (nameError || firstInvalid) {
       event.preventDefault();
-      if (!name.value.trim()) name.focus();
+      if (nameError) name.focus();
       else firstInvalid.focus();
-      if (firstInvalid) firstInvalid.setCustomValidity('Enter a whole number from 0 to 100.');
       form.reportValidity();
     }
   });
+  name.addEventListener('input', () => name.setCustomValidity(''));
   fields.forEach(field => field.addEventListener('input', () => field.setCustomValidity('')));
+  document.querySelector('[data-print-report]')?.addEventListener('click', () => window.print());
   update();
 })();
