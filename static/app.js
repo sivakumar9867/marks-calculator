@@ -11,6 +11,7 @@
   const maxMark = Number(form.dataset.maxMark);
   const passMark = Number(form.dataset.passMark);
   const subjectCount = Number(form.dataset.subjectCount);
+  let hasAttemptedValidation = false;
 
   function readMark(field) {
     const raw = field.value.trim();
@@ -25,10 +26,10 @@
       const row = rows[index];
       const track = row.querySelector('.row-track span');
       const valid = value !== null;
+      const invalid = updateMarkState(fields[index]);
       track.style.width = valid ? `${value / maxMark * 100}%` : '0%';
       track.style.background = valid && value < passMark ? 'var(--red)' : 'var(--acid)';
-      row.classList.toggle('invalid-mark', fieldInvalid(fields[index]));
-      fields[index].setAttribute('aria-invalid', String(fieldInvalid(fields[index])));
+      row.classList.toggle('invalid-mark', invalid);
     });
     const complete = values.every(value => value !== null);
     if (!complete) {
@@ -46,35 +47,55 @@
     meterTrack.setAttribute('aria-valuenow', average.toFixed(1));
   }
 
+  function markError(field) {
+    const raw = field.value.trim();
+    return raw !== '' && readMark(field) === null
+      ? `Enter a whole number from 0 to ${maxMark}.`
+      : '';
+  }
+
   function fieldInvalid(field) {
     const raw = field.value.trim();
-    return raw !== '' && readMark(field) === null;
+    return raw === '' ? hasAttemptedValidation : readMark(field) === null;
+  }
+
+  function updateMarkState(field) {
+    const invalid = fieldInvalid(field);
+    field.setCustomValidity(markError(field));
+    field.setAttribute('aria-invalid', String(invalid));
+    return invalid;
+  }
+
+  function nameError() {
+    if (!name.value.trim()) return "Please enter the student's name.";
+    if (name.value.length > name.maxLength) {
+      return `Student name must be ${name.maxLength} characters or fewer.`;
+    }
+    return '';
+  }
+
+  function updateNameState() {
+    const error = nameError();
+    name.setCustomValidity(error);
+    name.setAttribute('aria-invalid', String(hasAttemptedValidation && Boolean(error)));
+    return error;
   }
 
   fields.forEach(field => field.addEventListener('input', update));
   form.addEventListener('submit', event => {
-    const nameError = !name.value.trim()
-      ? "Please enter the student's name."
-      : name.value.length > name.maxLength
-        ? `Student name must be ${name.maxLength} characters or fewer.`
-        : '';
-    name.setCustomValidity(nameError);
-    fields.forEach(field => {
-      const valid = field.value.trim() !== '' && readMark(field) !== null;
-      field.setCustomValidity(valid || field.value.trim() === ''
-        ? ''
-        : `Enter a whole number from 0 to ${maxMark}.`);
-    });
-    const firstInvalid = fields.find(field => field.value.trim() === '' || readMark(field) === null);
-    if (nameError || firstInvalid) {
+    hasAttemptedValidation = true;
+    const invalidName = updateNameState();
+    update();
+    const firstInvalid = fields.find(fieldInvalid);
+    if (invalidName || firstInvalid) {
       event.preventDefault();
-      if (nameError) name.focus();
+      if (invalidName) name.focus();
       else firstInvalid.focus();
       form.reportValidity();
     }
   });
-  name.addEventListener('input', () => name.setCustomValidity(''));
-  fields.forEach(field => field.addEventListener('input', () => field.setCustomValidity('')));
+  name.addEventListener('input', updateNameState);
   document.querySelector('[data-print-report]')?.addEventListener('click', () => window.print());
+  updateNameState();
   update();
 })();

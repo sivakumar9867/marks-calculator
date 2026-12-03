@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 import app as marks_app
@@ -18,12 +20,27 @@ def valid_form(**overrides):
     return form
 
 
+def invalid_state(response, field):
+    match = re.search(
+        rf'<input id="{field}"[^>]*aria-invalid="(true|false)"',
+        response.get_data(as_text=True),
+    )
+    assert match is not None
+    return match.group(1)
+
+
 def test_homepage_get(client):
     response = client.get("/")
 
     assert response.status_code == 200
     assert b"MARKS / LAB" in response.data
     assert b"Build your result" in response.data
+    assert [invalid_state(response, field) for field in ("name", *SUBJECT_KEYS)] == [
+        "false",
+        "false",
+        "false",
+        "false",
+    ]
 
 
 def test_pass_result_calculation_and_report(client):
@@ -83,6 +100,7 @@ def test_whitespace_only_name_is_rejected(client):
     response = client.post("/", data=valid_form(name=" \t "))
 
     assert b"Please enter the student&#39;s name." in response.data
+    assert invalid_state(response, "name") == "true"
 
 
 def test_name_over_80_characters_is_rejected(client):
@@ -91,6 +109,7 @@ def test_name_over_80_characters_is_rejected(client):
 
     assert b"Student name must be 80 characters or fewer." in response.data
     assert f'value="{too_long}"'.encode() in response.data
+    assert invalid_state(response, "name") == "true"
 
 
 @pytest.mark.parametrize("missing", SUBJECT_KEYS)
@@ -110,7 +129,21 @@ def test_values_are_preserved_after_validation_error(client):
     assert b'value="88"' in response.data
     assert b'value="1.5"' in response.data
     assert b'value="99"' in response.data
-    assert b'aria-invalid="true"' in response.data
+    assert invalid_state(response, "c") == "true"
+
+
+def test_missing_mark_is_marked_invalid_after_server_validation(client):
+    response = client.post("/", data=valid_form(python="", c="75", dsa="90"))
+
+    assert invalid_state(response, "python") == "true"
+    assert invalid_state(response, "c") == "false"
+    assert invalid_state(response, "dsa") == "false"
+
+
+def test_invalid_nonempty_mark_is_marked_invalid(client):
+    response = client.post("/", data=valid_form(c="1.5"))
+
+    assert invalid_state(response, "c") == "true"
 
 
 def test_html_in_name_is_escaped_in_form_and_result(client):
