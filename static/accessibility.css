@@ -1,0 +1,55 @@
+.field-hint,
+.subject-info span,
+.mini-label,
+.live-total strong small,
+.privacy-note,
+.result-for,
+.score-caption,
+.ring-center span,
+.score-total small,
+.status-foot,
+.breakdown-head,
+.breakdown-mark small,
+.result-footer,
+.footer,
+.note-muted {
+  color: #a3a3af;
+}
+
+.status-card p {
+  color: #b5b5bf;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: 3px;
+}
+
+.live-meter {
+  height: 5px;
+}
+
+@media print {
+  .result-panel {
+    break-inside: avoid;
+  }
+
+  .status-card h3,
+  .result-fail .status-card h3 {
+    color: #111;
+  }
+}
